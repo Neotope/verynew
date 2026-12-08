@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火力防线：军火大亨</title>
+    <!-- Tailwind CSS for modern military UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            user-select: none;
+            overflow: hidden;
+        }
+        .font-tech {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Custom scrollbar for tactical panels */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 3px;
+        }
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+        .radar-scan {
+            background: radial-gradient(circle, rgba(16,185,129,0.1) 0%, rgba(11,15,25,0.8) 70%);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden">
+
+    <!-- Top Tactical Header / Navbar -->
+    <header class="h-16 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between px-6 z-20 shadow-lg">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center border border-blue-400 shadow-lg shadow-blue-500/50">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </div>
+            <div>
+                <h1 class="font-tech font-black text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">FIRELINE: ARSENAL</h1>
+                <p class="text-xs text-slate-400">火力防线：军火大亨 v1.2.0</p>
+            </div>
+        </div>
+
+        <!-- Dashboard Stats -->
+        <div class="flex items-center space-x-6">
+            <div class="bg-slate-800/80 border border-slate-700 px-4 py-1.5 rounded-lg flex items-center space-x-2 shadow-inner">
+                <span class="text-xs text-slate-400 font-tech">CREDITS:</span>
+                <span id="stat-money" class="font-tech font-bold text-amber-400 text-lg">$650</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700 px-4 py-1.5 rounded-lg flex items-center space-x-2 shadow-inner">
+                <span class="text-xs text-slate-400 font-tech">HEALTH:</span>
+                <span id="stat-health" class="font-tech font-bold text-emerald-400 text-lg">20 / 20</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700 px-4 py-1.5 rounded-lg flex items-center space-x-2 shadow-inner">
+                <span class="text-xs text-slate-400 font-tech">SCORE:</span>
+                <span id="stat-score" class="font-tech font-bold text-blue-400 text-lg">0</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700 px-4 py-1.5 rounded-lg flex items-center space-x-2 shadow-inner">
+                <span class="text-xs text-slate-400 font-tech">WAVE:</span>
+                <span id="stat-wave" class="font-tech font-bold text-purple-400 text-lg">0 (无限模式)</span>
+            </div>
+        </div>
+
+        <!-- Game Controls -->
+        <div class="flex items-center space-x-3">
+            <button id="btn-start-wave" onclick="startGameWave()" class="bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-tech font-bold px-5 py-2 rounded-lg border border-emerald-400/50 shadow-lg shadow-emerald-900/50 transition transform active:scale-95 flex items-center space-x-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span id="btn-wave-text">部署下一波</span>
+            </button>
+            <button onclick="toggleSpeed()" id="btn-speed" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-tech px-3 py-2 rounded-lg border border-slate-700 transition">
+                1.0x
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Workspace -->
+    <div class="flex-1 flex relative overflow-hidden">
+        <!-- Canvas Game Arena -->
+        <div class="flex-1 relative bg-slate-950 flex items-center justify-center">
+            <canvas id="gameCanvas" class="shadow-2xl"></canvas>
+
+            <!-- Floating Notification / Alert Banner -->
+            <div id="notification" class="absolute top-6 bg-slate-900/90 border border-blue-500/50 text-blue-300 px-6 py-2 rounded-xl font-tech tracking-wider shadow-2xl opacity-0 transition-opacity duration-300 pointer-events-none z-30">
+                通知提示信息
+            </div>
+        </div>
+
+        <!-- Right Tactical Sidebar / Control Panel -->
+        <aside class="w-96 bg-slate-900/95 border-l border-slate-800 flex flex-col z-10 shadow-2xl">
+            <!-- Panel Tabs or Header -->
+            <div class="p-4 border-b border-slate-800 bg-slate-900/85">
+                <h2 class="font-tech font-bold text-slate-200 tracking-wider flex items-center space-x-2">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    <span>战术军火库管理</span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-1">点击地图蓝色平台建造或升级您的防线</p>
+            </div>
+
+            <!-- Dynamic Info Area: Factory Slots + Build Menu / Selected Turret Inspector -->
+            <div id="sidebar-content" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <!-- Independent Factory Revenue Slots (Off-map) -->
+                <div class="bg-slate-800/70 border border-amber-500/30 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-tech font-bold text-amber-400 flex items-center space-x-1.5">
+                            <span>🏭 军工收益工厂槽位 (独立后勤)</span>
+                        </span>
+                        <span id="factory-bonus-summary" class="text-[11px] font-tech text-emerald-400">收益 x1.00 | +$0/波</span>
+                    </div>
+                    <div id="factory-slots-list" class="grid grid-cols-2 gap-2">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Default Build Shop View -->
+                <div id="build-menu">
+                    <h3 class="text-xs font-tech text-slate-400 tracking-wider mb-3">可选军火装备列表 (共11款)</h3>
+                    <div id="turret-shop-list" class="grid grid-cols-1 gap-2.5 max-h-[58vh] overflow-y-auto pr-1">
+                        <!-- Populated dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Selected Turret Inspector View -->
+                <div id="turret-inspector" class="hidden space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div>
+                            <span id="inspect-tier" class="text-[10px] font-tech px-2 py-0.5 bg-blue-900/60 text-blue-300 rounded border border-blue-500/30">基础通用</span>
+                            <h3 id="inspect-name" class="font-tech font-bold text-lg text-white mt-1">突击步枪</h3>
+                        </div>
+                        <button onclick="closeInspector()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 border border-slate-700">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Weapon Stats -->
+                    <div id="weapon-stats-grid" class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                            <span class="text-slate-400 block">单发伤害</span>
+                            <span id="inspect-dmg" class="font-tech font-bold text-rose-400 text-sm">18</span>
+                        </div>
+                        <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                            <span class="text-slate-400 block">攻击射程</span>
+                            <span id="inspect-range" class="font-tech font-bold text-blue-400 text-sm">160</span>
+                        </div>
+                        <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                            <span class="text-slate-400 block">射击频率</span>
+                            <span id="inspect-speed" class="font-tech font-bold text-emerald-400 text-sm">1.2 /s</span>
+                        </div>
+                        <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                            <span class="text-slate-400 block">累计击杀</span>
+                            <span id="inspect-kills" class="font-tech font-bold text-amber-400 text-sm">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Airbase Aura Status -->
+                    <div id="airbase-status" class="hidden bg-orange-950/30 border border-orange-500/40 p-3 rounded-lg text-xs space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-orange-300 font-bold">✈ 制空支援编队</span>
+                            <span class="font-tech font-bold text-orange-400">1 架巡航机</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">范围内友军攻击增幅</span>
+                            <span id="inspect-aura-dmg" class="font-tech font-bold text-emerald-400">+25%</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">范围内敌军减速压制</span>
+                            <span id="inspect-aura-slow" class="font-tech font-bold text-sky-400">-30%</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-300">控制范围半径</span>
+                            <span id="inspect-aura-range" class="font-tech font-bold text-orange-300">230</span>
+                        </div>
+                    </div>
+
+                    <!-- Proficiency / Evolution Bar -->
+                    <div class="bg-slate-800/60 p-3 rounded-lg border border-slate-700/60">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300 font-bold">武器熟练度 (满级解锁进化)</span>
+                            <span id="inspect-prof-text" class="font-tech text-amber-400">0 / 20</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                            <div id="inspect-prof-bar" class="bg-gradient-to-r from-amber-500 to-yellow-300 h-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Branch Evolution Choices -->
+                    <div id="evolution-panel" class="hidden bg-amber-950/30 border border-amber-500/40 p-3 rounded-xl space-y-2">
+                        <h4 class="font-tech font-bold text-xs text-amber-400 flex items-center space-x-1">
+                            <span>⚡ 熟练度已满：选择分支进化方向</span>
+                        </h4>
+                        <div id="evolution-choices" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="space-y-2 pt-2">
+                        <button onclick="upgradeSelectedTurret()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-tech font-bold py-2.5 rounded-lg border border-blue-400/50 shadow-lg transition">
+                            <span id="btn-upgrade-text">升级武器 ($80)</span>
+                        </button>
+                        <button onclick="sellSelectedTurret()" class="w-full bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 font-tech text-xs py-2 rounded-lg border border-rose-800/60 transition">
+                            拆解回收军火 (+$<span id="inspect-sell-price">75</span>)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Tactical Legend / Radar mini status -->
+            <div class="p-3 bg-slate-950/60 border-t border-slate-800 text-xs text-slate-500 flex justify-between items-center">
+                <span>防线区域: SECTOR-07</span>
+                <span class="text-emerald-400 font-tech">● 信号稳定</span>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Tactical Card Modal (Tactic Three-Choice) -->
+    <div id="card-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-slate-900 border border-blue-500/50 rounded-2xl p-6 max-w-2xl w-full mx-4 shadow-2xl shadow-blue-900/50">
+            <div class="text-center mb-6">
+                <span class="text-xs font-tech px-3 py-1 bg-blue-900/60 text-blue-300 rounded-full border border-blue-500/30">战术补给指令</span>
+                <h2 class="font-tech font-black text-2xl text-white mt-2">波次胜利：选择战术增益卡牌</h2>
+                <p class="text-xs text-slate-400 mt-1">前线指挥部下发了三种战术支援方案，请选择一项加装至当前防御阵线。</p>
+            </div>
+            <div id="card-container" class="grid grid-cols-3 gap-4 mb-4">
+                <!-- 3 dynamic cards -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over / Victory Modal -->
+    <div id="gameover-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center hidden">
+        <div class="bg-slate-900 border border-rose-500/50 rounded-2xl p-8 max-w-md w-full mx-4 text-center shadow-2xl shadow-rose-900/50">
+            <div id="gameover-icon" class="w-16 h-16 bg-rose-600/20 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4 border border-rose-500/50">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </div>
+            <h2 id="gameover-title" class="font-tech font-black text-3xl text-white mb-2">防线崩溃</h2>
+            <p id="gameover-desc" class="text-sm text-slate-400 mb-6">虫群与机械军团突破了最后防线，联邦基地失守。</p>
+            <div class="bg-slate-800/80 p-4 rounded-xl mb-6 border border-slate-700 space-y-2">
+                <div class="flex justify-between text-sm"><span class="text-slate-400 font-tech">最终得分:</span> <span id="final-score" class="font-tech font-bold text-blue-400">0</span></div>
+                <div class="flex justify-between text-sm"><span class="text-slate-400 font-tech">坚持波次:</span> <span id="final-wave" class="font-tech font-bold text-purple-400">0</span></div>
+            </div>
+            <button onclick="location.reload()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-tech font-bold py-3 rounded-xl shadow-lg shadow-blue-900/50 border border-blue-400/50 transition">
+                重新建立防线
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Logic & Engine Script -->
+    <script>
+        // --- Game Configuration & Definitions ---
+        const TURRET_TYPES = {
+            rifle: {
+                id: 'rifle',
+                name: '突击步枪',
+                tier: '基础通用',
+                desc: '多功能单兵自动步枪，平衡的射速与单体伤害。',
+                cost: 100,
+                range: 160,
+                damage: 18,
+                fireRate: 1.2,
+                bulletSpeed: 10,
+                color: '#3b82f6',
+                bulletColor: '#60a5fa',
+                bulletType: 'normal',
+                evolutions: [
+                    { id: 'rifle_rapid', name: '蜂群高射速步枪', desc: '射速大幅提升，加装轻量化枪机。', cost: 150, bonus: { fireRate: 2.6, damage: 14 } },
+                    { id: 'rifle_heavy', name: '重型战术步枪', desc: '穿甲口径，单发伤害大幅提升并附带穿透。', cost: 180, bonus: { damage: 45, range: 190, pierce: 2 } }
+                ]
+            },
+            smg: {
+                id: 'smg',
+                name: 'Vector冲锋枪',
+                tier: '近程压制',
+                desc: '超高射速，近距离快速清扫轻甲群怪。',
+                cost: 130,
+                range: 130,
+                damage: 8,
+                fireRate: 4.5,
+                bulletSpeed: 12,
+                color: '#10b981',
+                bulletColor: '#34d399',
+                bulletType: 'normal',
+                evolutions: [
+                    { id: 'smg_nano', name: '纳米毒素冲锋枪', desc: '子弹附带持续毒素损伤与流血。', cost: 170, bonus: { damage: 12, fireRate: 5.5 } },
+                    { id: 'smg_ap', name: '蜂群穿甲微冲', desc: '提高射速并附带轻微破甲。', cost: 190, bonus: { damage: 16, range: 145 } }
+                ]
+            },
+            gatling: {
+                id: 'gatling',
+                name: '加特林重机枪',
+                tier: '重火力弹幕',
+                desc: '多管重机枪，需要短暂预热，喷射撕裂一切敌人的弹幕。',
+                cost: 250,
+                range: 150,
+                damage: 10,
+                fireRate: 5.0,
+                bulletSpeed: 12,
+                color: '#f59e0b',
+                bulletColor: '#fbbf24',
+                bulletType: 'normal',
+                evolutions: [
+                    { id: 'gatling_depleted', name: '贫铀弹加特林', desc: '发射高密度贫铀弹，击碎重甲单位护甲。', cost: 300, bonus: { damage: 22 } },
+                    { id: 'gatling_twin', name: '双联超载加特林', desc: '双倍枪管，狂暴的弹幕输出效率。', cost: 350, bonus: { fireRate: 8.5, range: 170 } }
+                ]
+            },
+            autocannon: {
+                id: 'autocannon',
+                name: '25mm机炮塔',
+                tier: '破甲机关炮',
+                desc: '高爆穿甲弹，兼顾中等射速与强力破甲打硬靶。',
+                cost: 280,
+                range: 180,
+                damage: 38,
+                fireRate: 1.8,
+                bulletSpeed: 14,
+                color: '#d97706',
+                bulletColor: '#fef08a',
+                bulletType: 'normal',
+                evolutions: [
+                    { id: 'autocannon_ciws', name: '30mm近防机炮', desc: '超高频穿甲轰炸，对重甲精英单位致残。', cost: 360, bonus: { damage: 60, fireRate: 2.8 } },
+                    { id: 'autocannon_flak', name: '防空高爆机关炮', desc: '炮弹小范围防空爆裂，阻截空中与集群单位。', cost: 330, bonus: { damage: 50, splash: 45 } }
+                ]
+            },
+            sniper: {
+                id: 'sniper',
+                name: '反器材狙击枪',
+                tier: '远程狙杀',
+                desc: '.50口径反器材狙击步枪，超远射程与毁灭性的单点暴击。',
+                cost: 200,
+                range: 280,
+                damage: 90,
+                fireRate: 0.4,
+                bulletSpeed: 18,
+                color: '#8b5cf6',
+                bulletColor: '#c084fc',
+                bulletType: 'sniper',
+                evolutions: [
+                    { id: 'sniper_railgun', name: '电磁轨道狙击枪', desc: '光束直线穿透所有路径敌人，无视物理护甲。', cost: 350, bonus: { damage: 170, range: 330, pierce: 99 } },
+                    { id: 'sniper_explosive', name: '高爆反器材狙击', desc: '命中时引发小型范围爆炸溅射伤害。', cost: 300, bonus: { damage: 130, splash: 50 } }
+                ]
+            },
+            laser: {
+                id: 'laser',
+                name: '高能激光塔',
+                tier: '持续熔炼',
+                desc: '发射高能聚焦激光，对单一目标造成随时间递增的熔化伤害。',
+                cost: 320,
+                range: 210,
+                damage: 25,
+                fireRate: 4.0,
+                bulletSpeed: 99,
+                color: '#ec4899',
+                bulletColor: '#f472b6',
+                bulletType: 'laser',
+                evolutions: [
+                    { id: 'laser_gamma', name: '伽马射线切割仪', desc: '极高能切割光束，瞬间撕裂高血量泰坦Boss。', cost: 400, bonus: { damage: 65, range: 240 } },
+                    { id: 'laser_sweep', name: '广域热能扫射塔', desc: '折射光束同时切割照射目标周边敌军。', cost: 380, bonus: { damage: 40, splash: 40 } }
+                ]
+            },
+            rpg: {
+                id: 'rpg',
+                name: 'RPG火箭筒',
+                tier: '大范围AOE',
+                desc: '发射高爆火箭弹，对大范围内的敌方单位造成毁灭性AOE溅射。',
+                cost: 220,
+                range: 200,
+                damage: 75,
+                fireRate: 0.6,
+                bulletSpeed: 7,
+                color: '#ef4444',
+                bulletColor: '#f87171',
+                bulletType: 'rpg',
+                splash: 80,
+                evolutions: [
+                    { id: 'rpg_cluster', name: '集束炸弹发射器', desc: '爆炸后分裂出多枚子炸弹二次清杂。', cost: 320, bonus: { damage: 105, splash: 120 } },
+                    { id: 'rpg_napalm', name: '凝固汽油火箭筒', desc: '轰炸区域残留高温火焰，持续灼烧敌人。', cost: 300, bonus: { damage: 70, burn: true } }
+                ]
+            },
+            missile: {
+                id: 'missile',
+                name: '巡航导弹阵地',
+                tier: '超程追踪',
+                desc: '发射自动制导巡航导弹，全场大范围自动搜寻与精确打击。',
+                cost: 360,
+                range: 350,
+                damage: 130,
+                fireRate: 0.35,
+                bulletSpeed: 6,
+                color: '#f43f5e',
+                bulletColor: '#fb7185',
+                bulletType: 'missile',
+                splash: 90,
+                evolutions: [
+                    { id: 'missile_swarm', name: '蜂群导弹矩阵', desc: '每次齐射多发微型追踪导弹。', cost: 420, bonus: { damage: 90, fireRate: 0.7, splash: 65 } },
+                    { id: 'missile_nuke', name: '战术核爆微型导弹', desc: '超大范围核爆震荡，对范围内所有目标施加核辐射。', cost: 450, bonus: { damage: 260, splash: 160 } }
+                ]
+            },
+            tesla: {
+                id: 'tesla',
+                name: '特斯拉电弧塔',
+                tier: '黑科技链式',
+                desc: '释放高压闪电，在多个敌方单位之间跳跃电击，清怪利器。',
+                cost: 300,
+                range: 170,
+                damage: 40,
+                fireRate: 1.0,
+                bulletSpeed: 99,
+                color: '#06b6d4',
+                bulletColor: '#67e8f9',
+                bulletType: 'tesla',
+                chainCount: 3,
+                evolutions: [
+                    { id: 'tesla_storm', name: '雷暴矩阵发生器', desc: '电弧跳跃目标数翻倍，麻痹敌人移动。', cost: 380, bonus: { chainCount: 7, damage: 65, slow: 0.5 } },
+                    { id: 'tesla_plasma', name: '高能等离子电弧', desc: '单体电流极度强化，对重甲造成致命电击。', cost: 350, bonus: { damage: 110, chainCount: 2 } }
+                ]
+            },
+            cryo: {
+                id: 'cryo',
+                name: '冷冻喷射器',
+                tier: '战术控场',
+                desc: '喷射高压氮气雾，使范围内敌人大幅度减速并冻结。',
+                cost: 180,
+                range: 120,
+                damage: 8,
+                fireRate: 2.5,
+                bulletSpeed: 6,
+                color: '#38bdf8',
+                bulletColor: '#bae6fd',
+                bulletType: 'cryo',
+                slow: 0.6,
+                evolutions: [
+                    { id: 'cryo_absolute', name: '绝对零度雾化塔', desc: '极致低温，直接将普通敌军冰冻定格。', cost: 280, bonus: { damage: 20, freeze: true, slow: 0.85 } },
+                    { id: 'cryo_corrosive', name: '冰霜酸液混合喷', desc: '低温结合强酸，减速同时持续流血腐蚀。', cost: 260, bonus: { damage: 35, slow: 0.7, acid: true } }
+                ]
+            },
+            airbase: {
+                id: 'airbase',
+                name: '地面空军基地',
+                tier: '空天战术支援',
+                desc: '橙色控制区内出动1架战机巡航，增强范围内我方武器攻击力并减缓敌军移速。',
+                cost: 280,
+                range: 230,
+                damage: 0,
+                fireRate: 1.0,
+                bulletSpeed: 0,
+                color: '#f97316',
+                rangeColor: '#f97316',
+                bulletColor: '#fdba74',
+                bulletType: 'aura',
+                isAirbase: true,
+                auraDamageBonus: 0.25,
+                auraEnemySlow: 0.30,
+                aircraftSpeed: 150,
+                evolutions: [
+                    { id: 'airbase_command', name: '全频段制空指挥基地', desc: '橙色控制区扩大，范围内友军攻击力增幅大幅提升。', cost: 350, bonus: { auraDamageBonus: 0.55, range: 270 } },
+                    { id: 'airbase_ewar', name: '战术电磁压制基地', desc: '巡航战机释放强电磁干扰，大幅降低范围内敌军移动速度。', cost: 350, bonus: { auraEnemySlow: 0.55, auraDamageBonus: 0.35, range: 260 } }
+                ]
+            }
+        };
+
+        const ENEMY_TYPES = {
+            swarm: { name: '虫群先锋', hp: 80, speed: 1.8, reward: 12, size: 10, color: '#10b981', type: 'normal' },
+            armored: { name: '重甲机兵', hp: 320, speed: 0.9, reward: 30, size: 16, color: '#64748b', type: 'armored', armor: 0.5 },
+            flyer: { name: '空中侦察机', hp: 130, speed: 2.3, reward: 22, size: 13, color: '#f43f5e', type: 'flyer', flying: true },
+            gunship: { name: '重装武装直升机', hp: 420, speed: 1.5, reward: 45, size: 17, color: '#fb923c', type: 'flyer', flying: true },
+            bomber: { name: '隐形轰炸机', hp: 850, speed: 1.2, reward: 80, size: 21, color: '#38bdf8', type: 'flyer', flying: true },
+            boss: { name: '泰坦装甲巨兽', hp: 1500, speed: 0.6, reward: 150, size: 26, color: '#a855f7', type: 'boss', armor: 0.3 }
+        };
+
+        // --- Game State ---
+        let canvas, ctx;
+        let gameState = 'playing'; // playing, gameover
+        let money = 650;
+        let health = 20;
+        let maxHealth = 20;
+        let score = 0;
+        let wave = 0;
+        let gameSpeed = 1.0;
+        let waveInProgress = false;
+        let enemiesSpawnQueue = [];
+        let spawnTimer = 0;
+
+        let pathPoints = [];
+        let buildSlots = [];
+        let turrets = [];
+        let enemies = [];
+        let bullets = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        // Independent off-map factory slots
+        let factorySlots = [
+            { id: 1, level: 0, baseCost: 180 },
+            { id: 2, level: 0, baseCost: 240 }
+        ];
+
+        let selectedSlot = null;
+        let selectedTurret = null;
+
+        let globalBuffs = {
+            damageMultiplier: 1.0,
+            rangeMultiplier: 1.0,
+            speedMultiplier: 1.0,
+            economyBonus: 1.0
+        };
+
+        // --- Initialization ---
+        window.onload = function () {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            initMapPath();
+            initFactorySlotsUI();
+            initBuildShop();
+
+            // Setup click interaction on canvas
+            canvas.addEventListener('click', handleCanvasClick);
+
+            // Start main game loop
+            requestAnimationFrame(gameLoop);
+        };
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            initMapPath(); // Recalculate path scaling if container resized
+        }
+
+        function initMapPath() {
+            const w = canvas.width;
+            const h = canvas.height;
+            // Tactical winding path across the canvas
+            pathPoints = [
+                { x: 0, y: h * 0.2 },
+                { x: w * 0.25, y: h * 0.2 },
+                { x: w * 0.25, y: h * 0.7 },
+                { x: w * 0.55, y: h * 0.7 },
+                { x: w * 0.55, y: h * 0.3 },
+                { x: w * 0.80, y: h * 0.3 },
+                { x: w * 0.80, y: h * 0.85 },
+                { x: w + 50, y: h * 0.85 }
+            ];
+
+            // Generate Fixed Build Slots along the path
+            buildSlots = [
+                { x: w * 0.12, y: h * 0.32, turret: null },
+                { x: w * 0.15, y: h * 0.08, turret: null },
+                { x: w * 0.35, y: h * 0.60, turret: null },
+                { x: w * 0.38, y: h * 0.85, turret: null },
+                { x: w * 0.45, y: h * 0.42, turret: null },
+                { x: w * 0.65, y: h * 0.20, turret: null },
+                { x: w * 0.68, y: h * 0.45, turret: null },
+                { x: w * 0.72, y: h * 0.72, turret: null },
+                { x: w * 0.90, y: h * 0.70, turret: null }
+            ];
+        }
+
+        function getFactoryMetrics() {
+            let totalLevels = factorySlots.reduce((sum, f) => sum + f.level, 0);
+            let bonusMultiplier = 1 + totalLevels * 0.12;
+            let waveFlatIncome = totalLevels * 45;
+            return { totalLevels, bonusMultiplier, waveFlatIncome };
+        }
+
+        function initFactorySlotsUI() {
+            const container = document.getElementById('factory-slots-list');
+            const summary = document.getElementById('factory-bonus-summary');
+            const { bonusMultiplier, waveFlatIncome } = getFactoryMetrics();
+            summary.innerText = `收益 x${bonusMultiplier.toFixed(2)} | +$${waveFlatIncome}/波`;
+
+            container.innerHTML = '';
+            factorySlots.forEach((slot, idx) => {
+                const actionCost = slot.level === 0 ? slot.baseCost : Math.round(slot.baseCost * (1 + slot.level * 0.65));
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/90 border border-slate-700 hover:border-amber-500/60 rounded-lg p-2.5 flex flex-col justify-between transition';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-tech font-bold text-slate-200">工厂槽位 #${slot.id}</span>
+                        <span class="text-[10px] font-tech px-1.5 py-0.5 rounded ${slot.level > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400'}">
+                            ${slot.level > 0 ? `Lv.${slot.level}` : '未建造'}
+                        </span>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mb-2">
+                        ${slot.level > 0 ? `杀敌+${slot.level * 12}% / 波次+$${slot.level * 45}` : '独立提升军费收益'}
+                    </p>
+                    <button onclick="upgradeFactorySlot(${idx})" class="w-full bg-amber-600/80 hover:bg-amber-500 text-white font-tech font-bold text-[11px] py-1 rounded border border-amber-400/40 transition">
+                        ${slot.level === 0 ? `建造 ($${actionCost})` : `扩建 ($${actionCost})`}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function upgradeFactorySlot(idx) {
+            const slot = factorySlots[idx];
+            if (!slot) return;
+            const cost = slot.level === 0 ? slot.baseCost : Math.round(slot.baseCost * (1 + slot.level * 0.65));
+            if (money < cost) {
+                showNotification('军费不足，无法建造或扩建收益工厂！');
+                return;
+            }
+            money -= cost;
+            slot.level++;
+            updateStatsDisplay();
+            initFactorySlotsUI();
+            showNotification(slot.level === 1 ? `军工收益工厂 #${slot.id} 投产运行！` : `军工收益工厂 #${slot.id} 扩建至 Lv.${slot.level}！`);
+        }
+
+        function initBuildShop() {
+            const list = document.getElementById('turret-shop-list');
+            list.innerHTML = '';
+            for (let key in TURRET_TYPES) {
+                const t = TURRET_TYPES[key];
+                const item = document.createElement('div');
+                item.className = 'bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/50 p-3 rounded-xl cursor-pointer transition flex items-center justify-between group';
+                item.onclick = () => buyTurret(key);
+                item.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-lg flex items-center justify-center font-tech font-bold text-white shadow-md" style="background-color: ${t.color}">
+                            ${t.name.substring(0, 2)}
+                        </div>
+                        <div>
+                            <h4 class="font-tech font-bold text-sm text-white group-hover:text-blue-400 transition">${t.name}</h4>
+                            <p class="text-xs text-slate-400">${t.tier}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-tech font-bold text-amber-400 text-sm">$${t.cost}</span>
+                        <span class="block text-[10px] text-slate-500">点击部署</span>
+                    </div>
+                `;
+                list.appendChild(item);
+            }
+        }
+
+        // --- Game Loop Engine ---
+        let lastTime = performance.now();
+        function gameLoop(timestamp) {
+            let dt = (timestamp - lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1; // clamp delta time
+            lastTime = timestamp;
+
+            let effectiveDt = dt * gameSpeed;
+
+            update(effectiveDt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- Helper: Compute Airbase Aura Effects ---
+        function getAirbaseDamageBonusForTurret(turret) {
+            if (turret.isAirbase) return 1.0;
+            let bestBonus = 0;
+            for (let base of turrets) {
+                if (base.isAirbase) {
+                    let d = Math.hypot(turret.x - base.x, turret.y - base.y);
+                    if (d <= base.range) {
+                        bestBonus = Math.max(bestBonus, base.auraDamageBonus);
+                    }
+                }
+            }
+            return 1.0 + bestBonus;
+        }
+
+        function getAirbaseSlowFactorAt(x, y) {
+            let maxSlow = 0;
+            for (let base of turrets) {
+                if (base.isAirbase) {
+                    let d = Math.hypot(x - base.x, y - base.y);
+                    if (d <= base.range) {
+                        maxSlow = Math.max(maxSlow, base.auraEnemySlow);
+                    }
+                }
+            }
+            return Math.min(0.75, maxSlow);
+        }
+
+        // --- Update Logic ---
+        function update(dt) {
+            if (gameState !== 'playing') return;
+
+            // Handle enemy spawn queue safely
+            if (waveInProgress && enemiesSpawnQueue.length > 0) {
+                spawnTimer -= dt;
+                if (spawnTimer <= 0) {
+                    let typeKey = enemiesSpawnQueue.shift();
+                    enemies.push(new Enemy(typeKey));
+                    spawnTimer = 0.8 - Math.min(wave * 0.03, 0.4);
+                }
+            }
+
+            // Update Enemies
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.update(dt);
+                if (e.reachedEnd) {
+                    health -= (e.isBoss ? 5 : 1);
+                    updateStatsDisplay();
+                    createFloatingText(canvas.width - 50, canvas.height * 0.85, `-${e.isBoss ? 5 : 1} HP`, '#ef4444');
+                    enemies.splice(i, 1);
+                    if (health <= 0) {
+                        triggerGameOver(false);
+                    }
+                } else if (e.hp <= 0) {
+                    // Enemy killed (combine global buff + independent factory slots bonus)
+                    const factoryMult = getFactoryMetrics().bonusMultiplier;
+                    const earned = Math.round(e.reward * globalBuffs.economyBonus * factoryMult);
+                    money += earned;
+                    score += e.scoreValue || 50;
+                    updateStatsDisplay();
+                    createFloatingText(e.x, e.y, `+$${earned}`, '#fbbf24');
+
+                    // Add particles
+                    createExplosionParticles(e.x, e.y, e.color, 15);
+
+                    if (e.lastAttacker) {
+                        e.lastAttacker.addKills(1);
+                    }
+
+                    // Credit assist proficiency to any airbase covering this enemy
+                    for (let base of turrets) {
+                        if (base.isAirbase && Math.hypot(e.x - base.x, e.y - base.y) <= base.range) {
+                            base.addKills(1);
+                        }
+                    }
+
+                    enemies.splice(i, 1);
+                }
+            }
+
+            // Check wave completion safely when spawn queue is empty and all enemies defeated
+            if (waveInProgress && enemiesSpawnQueue.length === 0 && enemies.length === 0) {
+                triggerWaveVictory();
+            }
+
+            // Update Turrets
+            turrets.forEach(t => t.update(dt));
+
+            // Update Bullets
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.update(dt);
+                if (b.expired) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // Update Particles & Floating Texts
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update(dt);
+                if (particles[i].alpha <= 0) particles.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                floatingTexts[i].update(dt);
+                if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        // --- Render Engine ---
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Draw Grid Background / Radar Scan lines
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+            for (let x = 0; x < canvas.width; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridSize
